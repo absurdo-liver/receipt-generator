@@ -1,7 +1,9 @@
 <script>
+    import { run } from 'svelte/legacy';
+
     import { onMount, onDestroy } from 'svelte';
 
-    let receiptData = {
+    let receiptData = $state({
         companyName: "example store",
         addressStreet: "123 totallyreal Street",
         addressCityZip: "superreal city, A1B 2C3",
@@ -15,9 +17,9 @@
         total: 0,
         paymentMethod: "VISA",
         barcodeNumber: "", 
-    };
+    });
 
-    let outputArea;
+    let outputArea = $state();
     let averageCharWidth = 8;
     let viewWidthChars = 0;
 
@@ -36,21 +38,7 @@
         receiptData.barcodeNumber = dataString;
     }
 
-    $: barcodeImageUrl = (() => {
-        const apiBaseUrl = "https://barcodeapi.org/api";
-        const format1 = "dm";
-				const format2 = "qr";
-        const encodedData = encodeURIComponent(receiptData.barcodeNumber);
-        return [`${apiBaseUrl}/${format1}/${encodedData}`,`${apiBaseUrl}/${format2}/${encodedData}`];
-    })();
 
-    $: {
-        const newSubTotal = receiptData.items.reduce((sum, item) => sum + item.qty * item.price, 0);
-        receiptData.subTotal = newSubTotal;
-        receiptData.total = newSubTotal;
-        generateReceiptString();
-        generateBarcodeString();
-    }
 
     function getAverageCharWidth() {
         if (!outputArea) return;
@@ -89,7 +77,7 @@
         return leftText + ' '.repeat(padding) + rightText;
     }
 
-    let receiptContent = "";
+    let receiptContent = $state("");
 
     function generateReceiptString() {
         const wsspacer = '\n\n';
@@ -140,6 +128,20 @@
     function removeItem(index) {
         receiptData.items = receiptData.items.slice(0, index).concat(receiptData.items.slice(index + 1));
     }
+    let barcodeImageUrl = $derived((() => {
+        const apiBaseUrl = "https://barcodeapi.org/api";
+        const format1 = "dm";
+				const format2 = "qr";
+        const encodedData = encodeURIComponent(receiptData.barcodeNumber);
+        return [`${apiBaseUrl}/${format1}/${encodedData}`,`${apiBaseUrl}/${format2}/${encodedData}`];
+    })());
+    run(() => {
+        const newSubTotal = receiptData.items.reduce((sum, item) => sum + item.qty * item.price, 0);
+        receiptData.subTotal = newSubTotal;
+        receiptData.total = newSubTotal;
+        generateReceiptString();
+        generateBarcodeString();
+    });
 </script>
 <style>
 	    textarea {
@@ -221,38 +223,38 @@
     <h3>Edit Receipt Data</h3>
     <div class="control-group">
         <label for="companyName">Company Name:</label>
-        <input id="companyName" type="text" bind:value={receiptData.companyName} on:input={generateReceiptString} />
+        <input id="companyName" type="text" bind:value={receiptData.companyName} oninput={generateReceiptString} />
     </div>
     <div class="control-group">
         <label for="streetAddress">Street Address:</label>
-        <input id="streetAddress" type="text" bind:value={receiptData.addressStreet} on:input={generateReceiptString} />
+        <input id="streetAddress" type="text" bind:value={receiptData.addressStreet} oninput={generateReceiptString} />
     </div>
     <div class="control-group">
         <label for="cityAddress">City & ZIP code:</label>
-        <input id="cityAddress" type="text" bind:value={receiptData.addressCityZip} on:input={generateReceiptString} />
+        <input id="cityAddress" type="text" bind:value={receiptData.addressCityZip} oninput={generateReceiptString} />
     </div>
     <div class="control-group">
         <label for="phone">Phone Number:</label>
-        <input id="phone" type="text" bind:value={receiptData.telephone} on:input={generateReceiptString} />
+        <input id="phone" type="text" bind:value={receiptData.telephone} oninput={generateReceiptString} />
     </div>
     <div class="control-group">
         <label for="cashierId">Cashier ID:</label>
-        <input id="cashierId" type="text" bind:value={receiptData.cashierId} on:input={generateReceiptString} />
+        <input id="cashierId" type="text" bind:value={receiptData.cashierId} oninput={generateReceiptString} />
     </div>
     <div class="control-group">
         <label for="managerName">Manager Name:</label>
-        <input id="managerName" type="text" bind:value={receiptData.managerName} on:input={generateReceiptString} />
+        <input id="managerName" type="text" bind:value={receiptData.managerName} oninput={generateReceiptString} />
     </div>
     <h4>Items List</h4>
     {#each receiptData.items as item, index}
         <div class="item-controls">
-            <input type="text" bind:value={item.name} on:input={generateReceiptString} placeholder="Item Name"/>
-            <input type="number" bind:value={item.qty} on:input={generateReceiptString} min="1"/>
-            <input type="number" bind:value={item.price} on:input={generateReceiptString} min="0" step="0.01"/>
-            <button class="remove-btn" on:click={() => removeItem(index)}>Remove</button>
+            <input type="text" bind:value={item.name} oninput={generateReceiptString} placeholder="Item Name"/>
+            <input type="number" bind:value={item.qty} oninput={generateReceiptString} min="1"/>
+            <input type="number" bind:value={item.price} oninput={generateReceiptString} min="0" step="0.01"/>
+            <button class="remove-btn" onclick={() => removeItem(index)}>Remove</button>
         </div>
     {/each}
-    <button class="add-item-btn" on:click={addItem}>Add Item</button>
+    <button class="add-item-btn" onclick={addItem}>Add Item</button>
 </div>
 
 <textarea bind:this={outputArea} value={receiptContent} readonly></textarea>
@@ -260,6 +262,7 @@
 <div class="barcode-container">
     {#if receiptData.barcodeNumber}
         <img src={barcodeImageUrl[0]} alt="Data Matrix Barcode"/>
+				<br>
 				<img src={barcodeImageUrl[1]} alt="Data Matrix Barcode"/>
     {:else}
         <p>Barcode will appear here once data is entered.</p>
